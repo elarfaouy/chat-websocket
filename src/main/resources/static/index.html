@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chat App</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="page">
+    <header class="header">
+        <h1>Chat App</h1>
+        <div class="status">
+            <span id="connectionStatus" class="badge badge-off">Disconnected</span>
+        </div>
+    </header>
+
+    <div class="grid">
+        <section class="panel">
+            <h2>1) Users</h2>
+            <div class="row">
+                <form id="createUserForm" class="inline-form">
+                    <input id="usernameInput" type="text" placeholder="username" maxlength="64" required />
+                    <button type="submit">Create user</button>
+                </form>
+                <div class="inline-form">
+                    <select id="userSelect"></select>
+                    <button id="useUserButton" type="button">Use user</button>
+                </div>
+            </div>
+            <div class="hint">Current user: <strong id="currentUser">(none)</strong></div>
+        </section>
+
+        <section class="panel">
+            <h2>2) Groups</h2>
+            <div class="row">
+                <form id="createGroupForm" class="inline-form">
+                    <input id="groupNameInput" type="text" placeholder="group name" maxlength="120" required />
+                    <button type="submit">Create group</button>
+                </form>
+                <div class="inline-form">
+                    <select id="groupSelect"></select>
+                    <button id="useGroupButton" type="button">Open group</button>
+                </div>
+            </div>
+            <div class="hint">Current group: <strong id="currentGroup">(none)</strong></div>
+        </section>
+
+        <section class="panel">
+            <h2>3) Members</h2>
+            <div class="row">
+                <div class="inline-form">
+                    <select id="memberUserSelect"></select>
+                    <button id="addMemberButton" type="button">Add member</button>
+                </div>
+            </div>
+            <div class="list" id="membersList"></div>
+        </section>
+    </div>
+
+    <section class="panel chat">
+        <h2>4) Chat</h2>
+        <div id="chatNotice" class="notice"></div>
+        <div class="chat-body" id="messages"></div>
+        <form id="sendMessageForm" class="send-form">
+            <input id="messageInput" type="text" placeholder="Type a message" maxlength="2000" required />
+            <button type="submit">Send</button>
+        </form>
+        <div class="hint">Messages are broadcast to the selected group.</div>
+    </section>
+
+    <section class="panel">
+        <h2>Activity</h2>
+        <pre id="log"></pre>
+    </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
