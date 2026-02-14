@@ -8,72 +8,95 @@
     <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-<div class="page">
-    <header class="header">
-        <h1>Chat App</h1>
-        <div class="status">
-            <span id="connectionStatus" class="badge badge-off">Disconnected</span>
+<div class="app">
+    <aside class="sidebar" aria-label="Sidebar">
+        <div class="sidebar-header">
+            <h1>Chat App</h1>
+            <span id="connectionStatus" class="badge badge-off">Offline</span>
         </div>
-    </header>
 
-    <div class="grid">
-        <section class="panel">
-            <h2>1) Users</h2>
-            <div class="row">
-                <form id="createUserForm" class="inline-form">
-                    <input id="usernameInput" type="text" placeholder="username" maxlength="64" required />
-                    <button type="submit">Create user</button>
-                </form>
-                <div class="inline-form">
-                    <select id="userSelect"></select>
-                    <button id="useUserButton" type="button">Use user</button>
-                </div>
+        <div class="user-picker">
+            <label for="userSelect">Login as:</label>
+            <select id="userSelect">
+                <option value="">-- Select user --</option>
+            </select>
+        </div>
+
+        <div class="welcome" id="welcomeBlock" style="display:none;">
+            <span>Hello, <strong id="currentUserName"></strong>!</span>
+        </div>
+
+        <div class="section">
+            <div class="section-header">
+                <h2>My Groups</h2>
             </div>
-            <div class="hint">Current user: <strong id="currentUser">(none)</strong></div>
-        </section>
-
-        <section class="panel">
-            <h2>2) Groups</h2>
-            <div class="row">
-                <form id="createGroupForm" class="inline-form">
-                    <input id="groupNameInput" type="text" placeholder="group name" maxlength="120" required />
-                    <button type="submit">Create group</button>
-                </form>
-                <div class="inline-form">
-                    <select id="groupSelect"></select>
-                    <button id="useGroupButton" type="button">Open group</button>
-                </div>
+            <div class="group-list" id="groupList">
+                <p class="empty-hint">No groups yet.</p>
             </div>
-            <div class="hint">Current group: <strong id="currentGroup">(none)</strong></div>
-        </section>
+        </div>
 
-        <section class="panel">
-            <h2>3) Members</h2>
-            <div class="row">
-                <div class="inline-form">
-                    <select id="memberUserSelect"></select>
-                    <button id="addMemberButton" type="button">Add member</button>
-                </div>
+        <div class="section">
+            <div class="section-header">
+                <h2>Management</h2>
             </div>
-            <div class="list" id="membersList"></div>
-        </section>
-    </div>
+            <form id="createUserForm" class="mgmt-form">
+                <label for="usernameInput" class="sr-only">New username</label>
+                <input id="usernameInput" type="text" placeholder="New username" maxlength="64" required />
+                <button type="submit">Create User</button>
+            </form>
+            <form id="createGroupForm" class="mgmt-form">
+                <label for="groupNameInput" class="sr-only">New group name</label>
+                <input id="groupNameInput" type="text" placeholder="New group name" maxlength="120" required />
+                <button type="submit" id="createGroupBtn" disabled>Create Group</button>
+            </form>
+        </div>
 
-    <section class="panel chat">
-        <h2>4) Chat</h2>
-        <div id="chatNotice" class="notice"></div>
-        <div class="chat-body" id="messages"></div>
-        <form id="sendMessageForm" class="send-form">
-            <input id="messageInput" type="text" placeholder="Type a message" maxlength="2000" required />
-            <button type="submit">Send</button>
-        </form>
-        <div class="hint">Messages are broadcast to the selected group.</div>
-    </section>
+        <div class="section activity">
+            <div class="section-header">
+                <h2>Activity</h2>
+            </div>
+            <pre id="log"></pre>
+        </div>
+    </aside>
 
-    <section class="panel">
-        <h2>Activity</h2>
-        <pre id="log"></pre>
-    </section>
+    <main class="main">
+        <div class="main-placeholder" id="mainPlaceholder">
+            <p>Select a group from the sidebar to start chatting.</p>
+        </div>
+
+        <div class="chat-container" id="chatContainer" style="display:none;">
+            <header class="chat-header">
+                <div>
+                    <h2 id="chatGroupName">Group</h2>
+                    <span class="chat-owner" id="chatOwnerLabel"></span>
+                </div>
+            </header>
+
+            <div class="chat-layout">
+                <div class="chat-messages-wrapper">
+                    <div id="chatNotice" class="notice"></div>
+                    <div class="chat-body" id="messages"></div>
+                    <form id="sendMessageForm" class="send-form">
+                        <label for="messageInput" class="sr-only">Message</label>
+                        <input id="messageInput" type="text" placeholder="Type a message..." maxlength="2000" required />
+                        <button type="submit">Send</button>
+                    </form>
+                </div>
+
+                <aside class="members-sidebar" aria-label="Members">
+                    <div class="members-header">
+                        <h3>Members</h3>
+                    </div>
+                    <div class="members-list" id="membersList"></div>
+                    <div class="add-member-section" id="addMemberSection" style="display:none;">
+                        <label for="memberUserSelect" class="sr-only">User to add</label>
+                        <select id="memberUserSelect"></select>
+                        <button id="addMemberButton" type="button">Add</button>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </main>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>

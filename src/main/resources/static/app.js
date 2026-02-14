@@ -1,3 +1,4 @@
+// Updated UI flow for sidebar layout
 let stompClient = null;
 let currentUser = null;
 let currentGroup = null;
@@ -6,6 +7,7 @@ let currentSubscription = null;
 const state = {
     users: [],
     groups: [],
+    myGroups: [],
     members: [],
     messages: []
 };
@@ -13,22 +15,26 @@ const state = {
 const el = {
     connectionStatus: document.getElementById("connectionStatus"),
     log: document.getElementById("log"),
-    currentUser: document.getElementById("currentUser"),
-    currentGroup: document.getElementById("currentGroup"),
-    chatNotice: document.getElementById("chatNotice"),
     userSelect: document.getElementById("userSelect"),
-    memberUserSelect: document.getElementById("memberUserSelect"),
-    groupSelect: document.getElementById("groupSelect"),
-    membersList: document.getElementById("membersList"),
-    messages: document.getElementById("messages"),
+    welcomeBlock: document.getElementById("welcomeBlock"),
+    currentUserName: document.getElementById("currentUserName"),
+    groupList: document.getElementById("groupList"),
     createUserForm: document.getElementById("createUserForm"),
     createGroupForm: document.getElementById("createGroupForm"),
-    sendMessageForm: document.getElementById("sendMessageForm"),
+    createGroupBtn: document.getElementById("createGroupBtn"),
     usernameInput: document.getElementById("usernameInput"),
     groupNameInput: document.getElementById("groupNameInput"),
+    mainPlaceholder: document.getElementById("mainPlaceholder"),
+    chatContainer: document.getElementById("chatContainer"),
+    chatGroupName: document.getElementById("chatGroupName"),
+    chatOwnerLabel: document.getElementById("chatOwnerLabel"),
+    chatNotice: document.getElementById("chatNotice"),
+    messages: document.getElementById("messages"),
+    sendMessageForm: document.getElementById("sendMessageForm"),
     messageInput: document.getElementById("messageInput"),
-    useUserButton: document.getElementById("useUserButton"),
-    useGroupButton: document.getElementById("useGroupButton"),
+    membersList: document.getElementById("membersList"),
+    addMemberSection: document.getElementById("addMemberSection"),
+    memberUserSelect: document.getElementById("memberUserSelect"),
     addMemberButton: document.getElementById("addMemberButton")
 };
 
@@ -38,7 +44,7 @@ function log(message) {
 }
 
 function setStatus(connected) {
-    el.connectionStatus.textContent = connected ? "Connected" : "Disconnected";
+    el.connectionStatus.textContent = connected ? "Online" : "Offline";
     el.connectionStatus.classList.toggle("badge-on", connected);
     el.connectionStatus.classList.toggle("badge-off", !connected);
 }
@@ -55,60 +61,6 @@ async function requestJson(url, options = {}) {
     return response.json();
 }
 
-function renderUsers() {
-    el.userSelect.innerHTML = state.users
-        .map(user => `<option value="${user.id}">${user.username} (#${user.id})</option>`)
-        .join("");
-    el.memberUserSelect.innerHTML = state.users
-        .map(user => `<option value="${user.id}">${user.username} (#${user.id})</option>`)
-        .join("");
-}
-
-function renderGroups() {
-    el.groupSelect.innerHTML = state.groups
-        .map(group => {
-            const owner = group.ownerUsername ? `owner: ${group.ownerUsername}` : "owner: unknown";
-            return `<option value="${group.id}">${group.name} (#${group.id}, ${owner})</option>`;
-        })
-        .join("");
-}
-
-function renderMembers() {
-    if (!currentGroup) {
-        el.membersList.textContent = "Select a group.";
-        return;
-    }
-    if (state.members.length === 0) {
-        el.membersList.textContent = "No members yet.";
-        return;
-    }
-    el.membersList.innerHTML = state.members
-        .map(member => `${member.username} (#${member.userId})`)
-        .join("<br />");
-}
-
-function renderMessages() {
-    if (!currentGroup) {
-        el.messages.textContent = "Select a group to view messages.";
-        return;
-    }
-    if (state.messages.length === 0) {
-        if (el.chatNotice.textContent) {
-            el.messages.textContent = "";
-            return;
-        }
-        el.messages.textContent = "No messages yet.";
-        return;
-    }
-    el.messages.innerHTML = state.messages
-        .map(message => {
-            const meta = `${message.senderUsername} • ${new Date(message.sentAt).toLocaleTimeString()}`;
-            return `<div class="message"><div class="meta">${meta}</div><div>${escapeHtml(message.content)}</div></div>`;
-        })
-        .join("");
-    el.messages.scrollTop = el.messages.scrollHeight;
-}
-
 function escapeHtml(value) {
     return value
         .replaceAll("&", "&amp;")
@@ -116,14 +68,90 @@ function escapeHtml(value) {
         .replaceAll(">", "&gt;");
 }
 
+function renderUserSelect() {
+    el.userSelect.innerHTML = '<option value="">-- Select user --</option>' +
+        state.users.map(user => `<option value="${user.id}">${user.username}</option>`).join("");
+}
+
+function renderMemberUserSelect() {
+    el.memberUserSelect.innerHTML = state.users
+        .map(user => `<option value="${user.id}">${user.username}</option>`)
+        .join("");
+}
+
+function renderMyGroups() {
+    if (state.myGroups.length === 0) {
+        el.groupList.innerHTML = '<p class="empty-hint">No groups yet.</p>';
+        return;
+    }
+    el.groupList.innerHTML = state.myGroups.map(group => {
+        const activeClass = currentGroup && currentGroup.id === group.id ? " active" : "";
+        return `<div class="group-item${activeClass}" data-id="${group.id}">${escapeHtml(group.name)}</div>`;
+    }).join("");
+
+    el.groupList.querySelectorAll(".group-item").forEach(item => {
+        item.addEventListener("click", () => {
+            const groupId = Number(item.dataset.id);
+            const group = state.myGroups.find(g => g.id === groupId);
+            if (group) {
+                openGroup(group);
+            }
+        });
+    });
+}
+
+function renderMembers() {
+    if (state.members.length === 0) {
+        el.membersList.innerHTML = '<span class="empty-hint">No members.</span>';
+        return;
+    }
+    el.membersList.innerHTML = state.members.map(member => {
+        const ownerBadge = currentGroup && currentGroup.ownerId === member.userId
+            ? '<span class="owner-badge">Owner</span>'
+            : '';
+        return `<div class="member-item">${escapeHtml(member.username)}${ownerBadge}</div>`;
+    }).join("");
+}
+
+function renderMessages() {
+    if (state.messages.length === 0) {
+        el.messages.innerHTML = '<span class="empty-hint">No messages yet.</span>';
+        return;
+    }
+    el.messages.innerHTML = state.messages.map(message => {
+        const meta = `${escapeHtml(message.senderUsername)} • ${new Date(message.sentAt).toLocaleTimeString()}`;
+        return `<div class="message"><div class="meta">${meta}</div><div class="content">${escapeHtml(message.content)}</div></div>`;
+    }).join("");
+    el.messages.scrollTop = el.messages.scrollHeight;
+}
+
 async function loadUsers() {
     state.users = await requestJson("/api/users");
-    renderUsers();
+    renderUserSelect();
+    renderMemberUserSelect();
 }
 
 async function loadGroups() {
     state.groups = await requestJson("/api/groups");
-    renderGroups();
+}
+
+async function loadMyGroupsFromMemberships() {
+    if (!currentUser) {
+        state.myGroups = [];
+        renderMyGroups();
+        return;
+    }
+    const allGroups = await requestJson("/api/groups");
+    state.groups = allGroups;
+    const myGroupIds = [];
+    for (const group of allGroups) {
+        const members = await requestJson(`/api/groups/${group.id}/members`);
+        if (members.some(m => m.userId === currentUser.id)) {
+            myGroupIds.push(group.id);
+        }
+    }
+    state.myGroups = allGroups.filter(g => myGroupIds.includes(g.id));
+    renderMyGroups();
 }
 
 async function loadMembers(groupId) {
@@ -135,7 +163,11 @@ async function loadMessages(groupId) {
     if (!currentUser) {
         return;
     }
-    state.messages = await requestJson(`/api/groups/${groupId}/messages?userId=${currentUser.id}&limit=50`);
+    try {
+        state.messages = await requestJson(`/api/groups/${groupId}/messages?userId=${currentUser.id}&limit=50`);
+    } catch {
+        state.messages = [];
+    }
     renderMessages();
 }
 
@@ -161,7 +193,7 @@ async function createGroup(name) {
         body: JSON.stringify({ name, ownerUserId: currentUser.id })
     });
     log(`Group created: ${group.name}`);
-    await loadGroups();
+    await loadMyGroupsFromMemberships();
     return group;
 }
 
@@ -177,7 +209,6 @@ async function addMember(groupId, userId) {
     });
     log(`Member added: ${member.username}`);
     await loadMembers(groupId);
-    updateMemberActions();
 }
 
 function connectWebSocket() {
@@ -215,12 +246,15 @@ function subscribeToGroup(groupId) {
 
 async function openGroup(group) {
     currentGroup = group;
-    const ownerLabel = group.ownerUsername ? `, owner: ${group.ownerUsername}` : "";
-    el.currentGroup.textContent = `${group.name} (#${group.id}${ownerLabel})`;
+    renderMyGroups();
+    el.mainPlaceholder.style.display = "none";
+    el.chatContainer.style.display = "flex";
+    el.chatGroupName.textContent = group.name;
+    el.chatOwnerLabel.textContent = group.ownerUsername ? `Owner: ${group.ownerUsername}` : "";
     await loadMembers(group.id);
-    updateMemberActions();
+    updateAddMemberVisibility();
     if (!currentUser) {
-        setChatNotice("Select a user to check chat access.");
+        setChatNotice("Select a user to chat.");
         clearMessages();
         return;
     }
@@ -248,8 +282,8 @@ function currentUserIsOwner() {
     return currentGroup.ownerId === currentUser.id;
 }
 
-function updateMemberActions() {
-    el.addMemberButton.disabled = !currentUser || !currentGroup || !currentUserIsOwner();
+function updateAddMemberVisibility() {
+    el.addMemberSection.style.display = currentUserIsOwner() ? "flex" : "none";
 }
 
 function setChatNotice(message) {
@@ -273,7 +307,7 @@ function sendMessage(content) {
         return;
     }
     if (!currentUserIsMember()) {
-        log("Current user is not a member of this group.");
+        log("You are not a member of this group.");
         return;
     }
     if (!stompClient || !stompClient.connected) {
@@ -286,33 +320,48 @@ function sendMessage(content) {
     }));
 }
 
+function onUserSelected() {
+    const userId = Number(el.userSelect.value);
+    if (!userId) {
+        currentUser = null;
+        el.welcomeBlock.style.display = "none";
+        el.createGroupBtn.disabled = true;
+        state.myGroups = [];
+        renderMyGroups();
+        closeChat();
+        return;
+    }
+    currentUser = state.users.find(u => u.id === userId);
+    el.currentUserName.textContent = currentUser.username;
+    el.welcomeBlock.style.display = "block";
+    el.createGroupBtn.disabled = false;
+    log(`Logged in as ${currentUser.username}`);
+    loadMyGroupsFromMemberships();
+    if (currentGroup) {
+        openGroup(currentGroup);
+    }
+}
+
+function closeChat() {
+    el.mainPlaceholder.style.display = "flex";
+    el.chatContainer.style.display = "none";
+    currentGroup = null;
+    state.members = [];
+    state.messages = [];
+}
+
 function wireEvents() {
+    el.userSelect.addEventListener("change", onUserSelected);
+
     el.createUserForm.addEventListener("submit", async event => {
         event.preventDefault();
         try {
             const username = el.usernameInput.value.trim();
-            if (!username) {
-                return;
-            }
-            const user = await createUser(username);
+            if (!username) return;
+            await createUser(username);
             el.usernameInput.value = "";
-            el.userSelect.value = String(user.id);
         } catch (error) {
             log(error.message);
-        }
-    });
-
-    el.useUserButton.addEventListener("click", async () => {
-        const selected = state.users.find(user => String(user.id) === el.userSelect.value);
-        if (!selected) {
-            log("Select a user first.");
-            return;
-        }
-        currentUser = selected;
-        el.currentUser.textContent = `${selected.username} (#${selected.id})`;
-        log(`Current user set: ${selected.username}`);
-        if (currentGroup) {
-            await openGroup(currentGroup);
         }
     });
 
@@ -320,43 +369,26 @@ function wireEvents() {
         event.preventDefault();
         try {
             const name = el.groupNameInput.value.trim();
-            if (!name) {
-                return;
-            }
+            if (!name) return;
             const group = await createGroup(name);
-            if (!group) {
-                return;
+            if (group) {
+                el.groupNameInput.value = "";
+                openGroup(group);
             }
-            el.groupNameInput.value = "";
-            el.groupSelect.value = String(group.id);
         } catch (error) {
             log(error.message);
         }
     });
 
-    el.useGroupButton.addEventListener("click", async () => {
-        const selected = state.groups.find(group => String(group.id) === el.groupSelect.value);
-        if (!selected) {
-            log("Select a group first.");
-            return;
-        }
-        await openGroup(selected);
-    });
-
     el.addMemberButton.addEventListener("click", async () => {
         try {
-            if (!currentGroup) {
-                log("Select a group first.");
-                return;
-            }
+            if (!currentGroup) return;
             if (!currentUserIsOwner()) {
-                log("Only the group owner can add members.");
+                log("Only the owner can add members.");
                 return;
             }
             const userId = Number(el.memberUserSelect.value);
-            if (!userId) {
-                return;
-            }
+            if (!userId) return;
             await addMember(currentGroup.id, userId);
         } catch (error) {
             log(error.message);
@@ -366,9 +398,7 @@ function wireEvents() {
     el.sendMessageForm.addEventListener("submit", event => {
         event.preventDefault();
         const content = el.messageInput.value.trim();
-        if (!content) {
-            return;
-        }
+        if (!content) return;
         sendMessage(content);
         el.messageInput.value = "";
     });
@@ -378,9 +408,7 @@ async function init() {
     try {
         await loadUsers();
         await loadGroups();
-        renderMembers();
-        renderMessages();
-        updateMemberActions();
+        renderMyGroups();
         connectWebSocket();
         wireEvents();
     } catch (error) {
